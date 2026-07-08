@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html class="light" lang="ko">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>도서 영수증 분석기</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script id="tailwind-config">
+  tailwind.config = {
+    darkMode: "class",
+    theme: {
+      extend: {
+        colors: {
+          "background": "#f9f9f9",
+          "tertiary-container": "#1d1b1a",
+          "primary-fixed": "#e5e2e1",
+          "primary-container": "#1c1b1b",
+          "overlay-dark": "rgba(15, 15, 15, 0.6)",
+          "on-tertiary": "#ffffff",
+          "secondary-fixed-dim": "#afc6ff",
+          "outline": "#747878",
+          "surface": "#f9f9f9",
+          "outline-variant": "#c4c7c7",
+          "on-error": "#ffffff",
+          "on-tertiary-container": "#868381",
+          "border-subtle": "rgba(0, 0, 0, 0.1)",
+          "on-primary-fixed-variant": "#474646",
+          "on-background": "#1a1c1c",
+          "on-secondary": "#ffffff",
+          "secondary": "#0056c3",
+          "primary-fixed-dim": "#c8c6c5",
+          "error": "#ba1a1a",
+          "on-error-container": "#93000a",
+          "on-secondary-fixed": "#001944",
+          "error-container": "#ffdad6",
+          "on-surface": "#1a1c1c",
+          "surface-bright": "#f9f9f9",
+          "on-surface-variant": "#444748",
+          "inverse-surface": "#2f3131",
+          "surface-white": "#FFFFFF",
+          "inverse-on-surface": "#f1f1f1",
+          "tertiary": "#000000",
+          "surface-container-low": "#f3f3f3",
+          "inverse-primary": "#c8c6c5",
+          "on-tertiary-fixed": "#1d1b1a",
+          "tertiary-fixed-dim": "#cac6c3",
+          "on-primary-container": "#858383",
+          "on-secondary-fixed-variant": "#004299",
+          "surface-variant": "#e2e2e2",
+          "surface-container-high": "#e8e8e8",
+          "secondary-fixed": "#d9e2ff",
+          "secondary-container": "#2a6fe5",
+          "on-primary-fixed": "#1c1b1b",
+          "surface-container": "#eeeeee",
+          "brand-red": "#FF0000",
+          "on-primary": "#ffffff",
+          "surface-tint": "#5f5e5e",
+          "surface-container-highest": "#e2e2e2",
+          "surface-container-lowest": "#ffffff",
+          "primary": "#000000",
+          "tertiary-fixed": "#e6e1df",
+          "on-secondary-container": "#fefcff",
+          "on-tertiary-fixed-variant": "#484645",
+          "surface-dim": "#dadada"
+        },
+        borderRadius: {
+          "DEFAULT": "0.25rem",
+          "lg": "0.5rem",
+          "xl": "0.75rem",
+          "full": "9999px"
+        },
+        spacing: {
+          "max-width": "1280px",
+          "unit": "4px",
+          "margin-mobile": "16px",
+          "margin-desktop": "24px",
+          "gutter": "16px"
+        },
+        fontFamily: {
+          "sans": ["Inter", "sans-serif"]
+        },
+        fontSize: {
+          "display-lg": ["36px", { lineHeight: "44px", letterSpacing: "-0.02em", fontWeight: "700" }],
+          "label-md": ["12px", { lineHeight: "16px", letterSpacing: "0.01em", fontWeight: "500" }],
+          "title-md": ["18px", { lineHeight: "24px", fontWeight: "500" }],
+          "body-md": ["16px", { lineHeight: "24px", fontWeight: "400" }],
+          "label-sm": ["10px", { lineHeight: "12px", fontWeight: "600" }],
+          "headline-lg-mobile": ["20px", { lineHeight: "28px", fontWeight: "600" }],
+          "headline-lg": ["24px", { lineHeight: "32px", letterSpacing: "-0.01em", fontWeight: "600" }],
+          "body-sm": ["14px", { lineHeight: "20px", fontWeight: "400" }]
+        }
+      }
+    }
+  }
+</script>
+<style>
+  .material-symbols-outlined {
+    font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  }
+  body { font-family: 'Inter', sans-serif; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+  .drop-zone-active {
+    border-color: #0056c3 !important;
+    background-color: #d9e2ff !important;
+  }
+  .step-card {
+    background: #ffffff;
+    border: 1px solid rgba(0,0,0,0.08);
+    border-radius: 0.75rem;
+    padding: 1.5rem;
+    margin-bottom: 1rem;
+  }
+  .result-table th {
+    background: #1a1c1c;
+    color: #ffffff;
+    padding: 10px 14px;
+    text-align: left;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+  }
+  .result-table td {
+    padding: 10px 14px;
+    font-size: 13px;
+    border-bottom: 1px solid #eeeeee;
+    vertical-align: middle;
+  }
+  .result-table tr:nth-child(even) td {
+    background: #f3f3f3;
+  }
+  .result-table tr:hover td {
+    background: #e8f0fe;
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 9999px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .spinner {
+    width: 20px; height: 20px;
+    border: 3px solid #e2e2e2;
+    border-top-color: #0056c3;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    display: inline-block;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .progress-bar {
+    height: 4px;
+    background: linear-gradient(90deg, #0056c3, #2a6fe5);
+    border-radius: 2px;
+    transition: width 0.3s ease;
+  }
+
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 10px;
+    border-radius: 9999px;
+    font-size: 11px;
+    font-weight: 500;
+    background: #e2e2e2;
+    color: #444748;
+  }
+</style>
+</head>
+<body class="bg-background text-on-background">
+
+<!-- Top Nav -->
+<header class="fixed top-0 left-0 w-full z-50 flex justify-between items-center px-6 h-16 bg-surface border-b border-outline-variant">
+  <div class="flex items-center gap-3">
+    <button id="sidebar-toggle" class="material-symbols-outlined cursor-pointer md:hidden text-on-surface-variant hover:text-on-surface transition-colors">menu</button>
+    <div class="flex items-center gap-2">
+      <div class="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
+        <span class="material-symbols-outlined text-white text-[18px]">receipt_long</span>
+      </div>
+      <h1 class="text-[18px] font-semibold text-primary tracking-tight">도서 영수증 분석기</h1>
+    </div>
+  </div>
+  <div class="flex items-center gap-3">
+    <span id="api-status-dot" class="w-2 h-2 rounded-full bg-outline-variant transition-colors" title="API 키 미입력"></span>
+    <span id="api-status-text" class="text-body-sm text-on-surface-variant hidden sm:block">API 키 미설정</span>
+  </div>
+</header>
+
+<!-- Sidebar -->
+<aside id="sidebar" class="fixed left-0 top-16 h-[calc(100vh-64px)] w-56 overflow-y-auto px-2 hidden md:flex flex-col gap-1 bg-surface border-r border-outline-variant">
+  <nav class="flex flex-col gap-1 py-4 px-2">
+    <a href="#section-api" class="nav-link flex items-center gap-4 p-3 text-on-surface-variant hover:bg-surface-container-low rounded-lg transition-all duration-200 text-body-sm">
+      <span class="material-symbols-outlined text-[20px]">key</span>
+      <span>API 설정</span>
+    </a>
+    <a href="#section-upload" class="nav-link flex items-center gap-4 p-3 text-on-surface-variant hover:bg-surface-container-low rounded-lg transition-all duration-200 text-body-sm">
+      <span class="material-symbols-outlined text-[20px]">upload_file</span>
+      <span>파일 업로드</span>
+    </a>
+    <a href="#section-result" class="nav-link flex items-center gap-4 p-3 text-on-surface-variant hover:bg-surface-container-low rounded-lg transition-all duration-200 text-body-sm">
+      <span class="material-symbols-outlined text-[20px]">table_view</span>
+      <span>분석 결과</span>
+    </a>
+    <hr class="my-3 border-outline-variant opacity-50"/>
+    <div class="px-3 py-2">
+      <p class="text-label-md text-label-md text-on-surface-variant uppercase tracking-widest mb-2">지원 형식</p>
+      <div class="flex flex-col gap-1.5 text-body-sm text-on-surface-variant">
+        <span class="flex items-center gap-2"><span class="material-symbols-outlined text-[16px]">image</span> JPG, PNG</span>
+        <span class="flex items-center gap-2"><span class="material-symbols-outlined text-[16px]">picture_as_pdf</span> PDF</span>
+        <span class="flex items-center gap-2"><span class="material-symbols-outlined text-[16px]">description</span> TXT, CSV</span>
+        <span class="flex items-center gap-2"><span class="material-symbols-outlined text-[16px]">table_chart</span> XLSX</span>
+      </div>
+    </div>
+  </nav>
+</aside>
+
+<!-- Main Content -->
+<main class="pt-16 md:pl-56 min-h-screen bg-background">
+  <div class="max-w-4xl mx-auto px-4 md:px-8 py-8">
+
+    <!-- Page Title -->
+    <div class="mb-8">
+      <h2 class="text-[28px] font-bold text-on-surface tracking-tight">영수증 도서 데이터 추출</h2>
+      <p class="text-body-md text-on-surface-variant mt-1">영수증 파일을 업로드하면 도서명, 가격, 분류를 자동으로 추출해 엑셀 파일로 저장합니다.</p>
+    </div>
+
+    <!-- Step 1: API Key -->
+    <section id="section-api" class="step-card">
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-7 h-7 rounded-full bg-primary text-on-primary flex items-center justify-center text-[13px] font-bold flex-none">1</div>
+        <h3 class="text-title-md font-semibold text-on-surface">OpenAI API 키 입력</h3>
+        <span id="key-badge" class="tag ml-auto hidden">
+          <span class="material-symbols-outlined text-[14px]">check_circle</span> 설정됨
+        </span>
+      </div>
+      <div class="relative">
+        <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[20px]">vpn_key</span>
+        <input
+          id="api-key-input"
+          type="password"
+          placeholder="sk-..."
+          class="w-full bg-surface-container-low border border-outline-variant rounded-lg py-3 pl-10 pr-12 focus:outline-none focus:ring-2 focus:ring-secondary focus:border-transparent transition-all text-body-sm font-mono"
+        />
+        <button id="toggle-key-visibility" class="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-on-surface transition-colors">
+          <span class="material-symbols-outlined text-[20px]" id="eye-icon">visibility_off</span>
+        </button>
+      </div>
+      <p class="text-label-md text-label-md text-on-surface-variant mt-2">
+        <span class="material-symbols-outlined text-[14px] align-middle">lock</span>
+        키는 브라우저 세션에만 임시 저장되며 외부로 전송되지 않습니다.
+      </p>
+    </section>
+
+    <!-- Step 2: File Upload -->
+    <section id="section-upload" class="step-card">
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-7 h-7 rounded-full bg-primary text-on-primary flex items-center justify-center text-[13px] font-bold flex-none">2</div>
+        <h3 class="text-title-md font-semibold text-on-surface">영수증 파일 업로드</h3>
+        <span id="file-count-badge" class="tag ml-auto hidden"></span>
+      </div>
+
+      <!-- Drop Zone -->
+      <div
+        id="drop-zone"
+        class="border-2 border-dashed border-outline-variant rounded-xl p-10 text-center cursor-pointer transition-all hover:border-secondary hover:bg-secondary-fixed/30"
+        onclick="document.getElementById('file-input').click()"
+      >
+        <span class="material-symbols-outlined text-[48px] text-on-surface-variant block mb-3">cloud_upload</span>
+        <p class="text-title-md font-medium text-on-surface mb-1">파일을 여기에 드래그하거나 클릭하여 선택</p>
+        <p class="text-body-sm text-on-surface-variant">JPG, PNG, PDF, TXT, CSV, XLSX 지원 · 최대 10MB</p>
+      </div>
+      <input id="file-input" type="file" class="hidden" accept=".jpg,.jpeg,.png,.pdf,.txt,.csv,.xlsx,.xls" multiple/>
+
+      <!-- File List -->
+      <div id="file-list" class="mt-4 flex flex-col gap-2 hidden"></div>
+    </section>
+
+    <!-- Analyze Button -->
+    <button
+      id="analyze-btn"
+      class="w-full flex items-center justify-center gap-2 py-3.5 bg-primary text-on-primary rounded-xl font-semibold text-body-md hover:bg-primary-container transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed mb-6"
+      disabled
+    >
+      <span class="material-symbols-outlined">auto_awesome</span>
+      <span id="btn-text">분석 시작</span>
+    </button>
+
+    <!-- Progress -->
+    <div id="progress-section" class="hidden mb-6">
+      <div class="step-card">
+        <div class="flex items-center gap-3 mb-3">
+          <div class="spinner"></div>
+          <span id="progress-text" class="text-body-sm text-on-surface-variant">파일 처리 중...</span>
+        </div>
+        <div class="w-full bg-surface-container rounded-full overflow-hidden">
+          <div id="progress-bar" class="progress-bar" style="width:0%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 3: Results -->
+    <section id="section-result" class="hidden">
+      <!-- Summary Cards -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+        <div class="bg-white border border-outline-variant rounded-xl p-4 text-center">
+          <p class="text-[28px] font-bold text-on-surface" id="stat-total">0</p>
+          <p class="text-body-sm text-on-surface-variant mt-0.5">총 도서 수</p>
+        </div>
+        <div class="bg-white border border-outline-variant rounded-xl p-4 text-center">
+          <p class="text-[22px] font-bold text-secondary" id="stat-amount">₩0</p>
+          <p class="text-body-sm text-on-surface-variant mt-0.5">총 금액</p>
+        </div>
+        <div class="bg-white border border-outline-variant rounded-xl p-4 text-center">
+          <p class="text-[28px] font-bold text-on-surface" id="stat-categories">0</p>
+          <p class="text-body-sm text-on-surface-variant mt-0.5">분류 수</p>
+        </div>
+        <div class="bg-white border border-outline-variant rounded-xl p-4 text-center">
+          <p class="text-[28px] font-bold text-on-surface" id="stat-files">0</p>
+          <p class="text-body-sm text-on-surface-variant mt-0.5">처리 파일</p>
+        </div>
+      </div>
+
+      <!-- Table -->
+      <div class="step-card p-0 overflow-hidden">
+        <div class="flex items-center justify-between px-5 py-4 border-b border-outline-variant">
+          <h3 class="text-title-md font-semibold text-on-surface flex items-center gap-2">
+            <span class="material-symbols-outlined text-[20px]">menu_book</span>
+            도서 목록
+          </h3>
+          <button
+            id="download-btn"
+            class="flex items-center gap-2 px-4 py-2 bg-secondary text-on-secondary rounded-lg text-body-sm font-medium hover:bg-secondary-container transition-colors"
+          >
+            <span class="material-symbols-outlined text-[18px]">download</span>
+            엑셀 다운로드
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="result-table w-full">
+            <thead>
+              <tr>
+                <th style="width:40px">#</th>
+                <th style="min-width:200px">도서명</th>
+                <th style="min-width:80px">분류</th>
+                <th style="min-width:90px">정가</th>
+                <th style="min-width:90px">할인가</th>
+                <th style="min-width:60px">수량</th>
+                <th style="min-width:90px">소계</th>
+                <th style="min-width:80px">저자</th>
+                <th style="min-width:80px">출판사</th>
+                <th style="min-width:90px">구매일</th>
+                <th>비고</th>
+              </tr>
+            </thead>
+            <tbody id="result-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Category Summary -->
+      <div id="category-summary" class="step-card mt-4">
+        <h3 class="text-title-md font-semibold text-on-surface mb-4 flex items-center gap-2">
+          <span class="material-symbols-outlined text-[20px]">bar_chart</span>
+          분류별 통계
+        </h3>
+        <div id="category-bars" class="flex flex-col gap-3"></div>
+      </div>
+
+      <!-- Warning area -->
+      <div id="warnings-section" class="hidden mt-4">
+        <div class="flex items-start gap-3 bg-error-container border border-error rounded-xl p-4">
+          <span class="material-symbols-outlined text-on-error-container text-[20px] flex-none mt-0.5">warning</span>
+          <div>
+            <p class="text-body-sm font-semibold text-on-error-container mb-1">주의 사항</p>
+            <ul id="warnings-list" class="text-body-sm text-on-error-container list-disc list-inside flex flex-col gap-1"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<!-- Toast -->
+<div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden">
+  <div class="flex items-center gap-3 px-5 py-3.5 bg-inverse-surface text-inverse-on-surface rounded-full shadow-lg text-body-sm font-medium">
+    <span id="toast-icon" class="material-symbols-outlined text-[18px]">info</span>
+    <span id="toast-msg"></span>
+  </div>
+</div>
+
+<script>
+// ── State ──
+let uploadedFiles = [];
+let extractedBooks = [];
+
+// ── API Key ──
+const apiKeyInput = document.getElementById('api-key-input');
+const toggleBtn = document.getElementById('toggle-key-visibility');
+const eyeIcon = document.getElementById('eye-icon');
+const apiStatusDot = document.getElementById('api-status-dot');
+const apiStatusText = document.getElementById('api-status-text');
+const keyBadge = document.getElementById('key-badge');
+
+toggleBtn.addEventListener('click', () => {
+  const isPassword = apiKeyInput.type === 'password';
+  apiKeyInput.type = isPassword ? 'text' : 'password';
+  eyeIcon.textContent = isPassword ? 'visibility' : 'visibility_off';
+});
+
+apiKeyInput.addEventListener('input', () => {
+  const hasKey = apiKeyInput.value.trim().startsWith('sk-');
+  apiStatusDot.className = `w-2 h-2 rounded-full transition-colors ${hasKey ? 'bg-green-500' : 'bg-outline-variant'}`;
+  apiStatusText.textContent = hasKey ? 'API 키 설정됨' : 'API 키 미설정';
+  keyBadge.classList.toggle('hidden', !hasKey);
+  updateAnalyzeBtn();
+});
+
+// ── File Upload ──
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+const fileList = document.getElementById('file-list');
+const fileCountBadge = document.getElementById('file-count-badge');
+
+fileInput.addEventListener('change', (e) => handleFiles(Array.from(e.target.files)));
+
+dropZone.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  dropZone.classList.add('drop-zone-active');
+});
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drop-zone-active'));
+dropZone.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dropZone.classList.remove('drop-zone-active');
+  handleFiles(Array.from(e.dataTransfer.files));
+});
+
+function handleFiles(files) {
+  const allowed = ['image/jpeg','image/png','application/pdf','text/plain','text/csv','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.ms-excel'];
+  files.forEach(f => {
+    if (allowed.includes(f.type) || f.name.match(/\.(txt|csv|xlsx|xls|jpg|jpeg|png|pdf)$/i)) {
+      if (!uploadedFiles.find(x => x.name === f.name && x.size === f.size)) {
+        uploadedFiles.push(f);
+      }
+    }
+  });
+  renderFileList();
+  updateAnalyzeBtn();
+}
+
+function renderFileList() {
+  if (!uploadedFiles.length) {
+    fileList.classList.add('hidden');
+    fileCountBadge.classList.add('hidden');
+    return;
+  }
+  fileList.classList.remove('hidden');
+  fileCountBadge.classList.remove('hidden');
+  fileCountBadge.innerHTML = `<span class="material-symbols-outlined text-[14px]">attach_file</span> ${uploadedFiles.length}개 파일`;
+  fileList.innerHTML = uploadedFiles.map((f, i) => `
+    <div class="flex items-center gap-3 p-3 bg-surface-container-low rounded-lg">
+      <span class="material-symbols-outlined text-[20px] text-on-surface-variant flex-none">${getFileIcon(f.name)}</span>
+      <div class="flex-1 min-w-0">
+        <p class="text-body-sm font-medium text-on-surface truncate">${f.name}</p>
+        <p class="text-label-md text-label-md text-on-surface-variant">${formatSize(f.size)}</p>
+      </div>
+      <button onclick="removeFile(${i})" class="text-on-surface-variant hover:text-error transition-colors ml-2">
+        <span class="material-symbols-outlined text-[18px]">close</span>
+      </button>
+    </div>
+  `).join('');
+}
+
+function removeFile(i) {
+  uploadedFiles.splice(i, 1);
+  renderFileList();
+  updateAnalyzeBtn();
+}
+
+function getFileIcon(name) {
+  if (/\.(jpg|jpeg|png)$/i.test(name)) return 'image';
+  if (/\.pdf$/i.test(name)) return 'picture_as_pdf';
+  if (/\.(txt)$/i.test(name)) return 'description';
+  if (/\.csv$/i.test(name)) return 'table_rows';
+  if (/\.(xlsx|xls)$/i.test(name)) return 'table_chart';
+  return 'attach_file';
+}
+
+function formatSize(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024*1024) return (bytes/1024).toFixed(1) + ' KB';
+  return (bytes/1024/1024).toFixed(1) + ' MB';
+}
+
+function updateAnalyzeBtn() {
+  const btn = document.getElementById('analyze-btn');
+  const hasKey = apiKeyInput.value.trim().startsWith('sk-');
+  const hasFiles = uploadedFiles.length > 0;
+  btn.disabled = !(hasKey && hasFiles);
+}
+
+// ── Analyze ──
+document.getElementById('analyze-btn').addEventListener('click', analyzeAll);
+
+async function analyzeAll() {
+  const apiKey = apiKeyInput.value.trim();
+  if (!apiKey.startsWith('sk-')) { showToast('API 키를 올바르게 입력해주세요.', 'error'); return; }
+  if (!uploadedFiles.length) { showToast('파일을 업로드해주세요.', 'error'); return; }
+
+  setProgress(true);
+  document.getElementById('section-result').classList.add('hidden');
+  extractedBooks = [];
+
+  const warnings = [];
+  let processed = 0;
+
+  for (const file of uploadedFiles) {
+    setProgressText(`${file.name} 처리 중... (${processed+1}/${uploadedFiles.length})`);
+    setProgressWidth(Math.round((processed / uploadedFiles.length) * 80));
+
+    try {
+      const content = await extractFileContent(file);
+      if (!content) { warnings.push(`${file.name}: 내용을 읽을 수 없습니다.`); processed++; continue; }
+
+      const books = await callOpenAI(apiKey, content, file.name);
+      books.forEach(b => extractedBooks.push({ ...b, _source: file.name }));
+    } catch (err) {
+      console.error(err);
+      warnings.push(`${file.name}: ${err.message}`);
+    }
+    processed++;
+    setProgressWidth(Math.round((processed / uploadedFiles.length) * 90));
+  }
+
+  setProgressWidth(100);
+  setProgressText('결과 정리 중...');
+  await new Promise(r => setTimeout(r, 400));
+
+  setProgress(false);
+  renderResults(extractedBooks, warnings, processed);
+}
+
+// ── File Content Extraction ──
+async function extractFileContent(file) {
+  const ext = file.name.split('.').pop().toLowerCase();
+
+  if (['jpg','jpeg','png'].includes(ext)) {
+    return { type: 'image', data: await fileToBase64(file), mimeType: file.type };
+  }
+
+  if (ext === 'pdf') {
+    try {
+      const ab = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: ab }).promise;
+      let text = '';
+      for (let i = 1; i <= Math.min(pdf.numPages, 5); i++) {
+        const page = await pdf.getPage(i);
+        const tc = await page.getTextContent();
+        text += tc.items.map(s => s.str).join(' ') + '\n';
+      }
+      if (text.trim().length > 50) {
+        return { type: 'text', data: text.trim() };
+      }
+      // Image fallback for first page
+      const page = await pdf.getPage(1);
+      const viewport = page.getViewport({ scale: 1.5 });
+      const canvas = document.createElement('canvas');
+      canvas.width = viewport.width; canvas.height = viewport.height;
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+      return { type: 'image', data: canvas.toDataURL('image/jpeg', 0.85).split(',')[1], mimeType: 'image/jpeg' };
+    } catch {
+      return null;
+    }
+  }
+
+  if (['txt','csv'].includes(ext)) {
+    return { type: 'text', data: await file.text() };
+  }
+
+  if (['xlsx','xls'].includes(ext)) {
+    const ab = await file.arrayBuffer();
+    const wb = XLSX.read(ab, { type: 'array' });
+    let text = '';
+    wb.SheetNames.forEach(sn => {
+      text += `[시트: ${sn}]\n`;
+      text += XLSX.utils.sheet_to_csv(wb.Sheets[sn]) + '\n\n';
+    });
+    return { type: 'text', data: text };
+  }
+
+  return null;
+}
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(',')[1]);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+// ── OpenAI API Call ──
+async function callOpenAI(apiKey, content, fileName) {
+  const systemPrompt = `당신은 영수증에서 도서 구매 데이터를 추출하는 전문가입니다.
+영수증 내용을 분석하여 도서 항목만 추출하고, 아래 JSON 형식으로 반환하세요.
+
+반환 형식 (JSON 배열):
+[
+  {
+    "title": "도서명 (필수)",
+    "category": "도서 분류 (필수: 한국소설/외국소설/시에세이/경제경영/자기계발/인문역사/사회정치/과학기술/컴퓨터IT/어린이청소년/교육학습/예술문화/여행취미/건강의학/기타 중 하나)",
+    "price": 정가숫자(없으면 null),
+    "discount_price": 할인가숫자(없으면 null),
+    "quantity": 수량숫자(없으면 1),
+    "author": "저자명(없으면 null)",
+    "publisher": "출판사명(없으면 null)",
+    "purchase_date": "YYYY-MM-DD(없으면 null)",
+    "note": "비고(분류 불확실하거나 특이사항 있으면 기재, 없으면 null)"
+  }
+]
+
+규칙:
+- 도서 항목이 없으면 빈 배열 [] 반환
+- 가격은 숫자만 (쉼표, 원 기호 제외)
+- JSON만 반환, 설명 없음`;
+
+  let messages;
+  if (content.type === 'image') {
+    messages = [
+      { role: 'system', content: systemPrompt },
+      {
+        role: 'user',
+        content: [
+          { type: 'image_url', image_url: { url: `data:${content.mimeType};base64,${content.data}`, detail: 'high' } },
+          { type: 'text', text: `위 영수증 이미지에서 도서 구매 데이터를 추출해주세요. 파일명: ${fileName}` }
+        ]
+      }
+    ];
+  } else {
+    messages = [
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: `다음 영수증/구매 데이터에서 도서 정보를 추출해주세요.\n파일명: ${fileName}\n\n${content.data}` }
+    ];
+  }
+
+  const res = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${apiKey}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      model: 'gpt-4o-mini',
+      messages,
+      max_tokens: 2000,
+      temperature: 0.1,
+      response_format: { type: 'json_object' }
+    })
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error?.message || `API 오류 ${res.status}`);
+  }
+
+  const json = await res.json();
+  let raw = json.choices[0].message.content.trim();
+
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) return parsed;
+    // Handle {books: [...]} wrapper
+    const key = Object.keys(parsed).find(k => Array.isArray(parsed[k]));
+    if (key) return parsed[key];
+    return [];
+  } catch {
+    return [];
+  }
+}
+
+// ── Render Results ──
+function renderResults(books, warnings, fileCount) {
+  document.getElementById('stat-total').textContent = books.length;
+  document.getElementById('stat-files').textContent = fileCount;
+
+  const totalAmount = books.reduce((s, b) => {
+    const price = b.discount_price || b.price || 0;
+    return s + price * (b.quantity || 1);
+  }, 0);
+  document.getElementById('stat-amount').textContent = '₩' + totalAmount.toLocaleString();
+
+  const cats = [...new Set(books.map(b => b.category || '기타'))];
+  document.getElementById('stat-categories').textContent = cats.length;
+
+  // Table
+  const tbody = document.getElementById('result-tbody');
+  tbody.innerHTML = books.length === 0
+    ? `<tr><td colspan="11" class="text-center py-10 text-on-surface-variant text-body-sm">추출된 도서 데이터가 없습니다.</td></tr>`
+    : books.map((b, i) => {
+        const price = b.price ? '₩' + b.price.toLocaleString() : '-';
+        const discountPrice = b.discount_price ? '₩' + b.discount_price.toLocaleString() : '-';
+        const subtotal = (b.discount_price || b.price) ? '₩' + ((b.discount_price || b.price) * (b.quantity || 1)).toLocaleString() : '-';
+        return `
+          <tr>
+            <td class="text-on-surface-variant text-center">${i+1}</td>
+            <td class="font-medium text-on-surface">${b.title || '-'}</td>
+            <td><span class="badge bg-secondary-fixed text-on-secondary-fixed">${b.category || '기타'}</span></td>
+            <td class="text-on-surface-variant">${price}</td>
+            <td class="text-secondary font-medium">${discountPrice}</td>
+            <td class="text-center text-on-surface-variant">${b.quantity || 1}</td>
+            <td class="font-semibold text-on-surface">${subtotal}</td>
+            <td class="text-on-surface-variant">${b.author || '-'}</td>
+            <td class="text-on-surface-variant">${b.publisher || '-'}</td>
+            <td class="text-on-surface-variant">${b.purchase_date || '-'}</td>
+            <td class="text-on-surface-variant text-[12px]">${b.note || ''}</td>
+          </tr>`;
+      }).join('');
+
+  // Category summary
+  const catStats = {};
+  books.forEach(b => {
+    const cat = b.category || '기타';
+    if (!catStats[cat]) catStats[cat] = { count: 0, amount: 0 };
+    catStats[cat].count++;
+    catStats[cat].amount += (b.discount_price || b.price || 0) * (b.quantity || 1);
+  });
+  const maxAmount = Math.max(...Object.values(catStats).map(v => v.amount), 1);
+  const catBars = document.getElementById('category-bars');
+  catBars.innerHTML = Object.entries(catStats)
+    .sort((a, b) => b[1].amount - a[1].amount)
+    .map(([cat, stat]) => `
+      <div>
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-body-sm font-medium text-on-surface">${cat}</span>
+          <span class="text-body-sm text-on-surface-variant">${stat.count}권 · ₩${stat.amount.toLocaleString()}</span>
+        </div>
+        <div class="w-full bg-surface-container rounded-full overflow-hidden" style="height:6px">
+          <div class="h-full bg-secondary rounded-full transition-all" style="width:${Math.round(stat.amount/maxAmount*100)}%"></div>
+        </div>
+      </div>
+    `).join('');
+
+  // Warnings
+  const warnSection = document.getElementById('warnings-section');
+  const warnList = document.getElementById('warnings-list');
+  if (warnings.length) {
+    warnList.innerHTML = warnings.map(w => `<li>${w}</li>`).join('');
+    warnSection.classList.remove('hidden');
+  } else {
+    warnSection.classList.add('hidden');
+  }
+
+  document.getElementById('section-result').classList.remove('hidden');
+  document.getElementById('section-result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  const msg = books.length > 0
+    ? `${books.length}권 추출 완료 · ₩${totalAmount.toLocaleString()}`
+    : '도서 데이터를 찾을 수 없습니다.';
+  showToast(msg, books.length > 0 ? 'success' : 'info');
+}
+
+// ── Excel Download ──
+document.getElementById('download-btn').addEventListener('click', downloadExcel);
+
+function downloadExcel() {
+  if (!extractedBooks.length) { showToast('다운로드할 데이터가 없습니다.', 'error'); return; }
+
+  const wb = XLSX.utils.book_new();
+
+  // Sheet 1: Book List
+  const headers = ['번호','도서명','분류','정가','할인가','수량','소계','저자','출판사','구매일','비고','원본파일'];
+  const rows = extractedBooks.map((b, i) => [
+    i+1,
+    b.title || '',
+    b.category || '기타',
+    b.price || '',
+    b.discount_price || '',
+    b.quantity || 1,
+    (b.discount_price || b.price || 0) * (b.quantity || 1),
+    b.author || '',
+    b.publisher || '',
+    b.purchase_date || '',
+    b.note || '',
+    b._source || ''
+  ]);
+  const ws1 = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+  ws1['!cols'] = [5,30,14,10,10,6,10,12,12,12,20,20].map(w => ({ wch: w }));
+  XLSX.utils.book_append_sheet(wb, ws1, '도서 목록');
+
+  // Sheet 2: Category Summary
+  const catStats = {};
+  extractedBooks.forEach(b => {
+    const cat = b.category || '기타';
+    if (!catStats[cat]) catStats[cat] = { count: 0, amount: 0 };
+    catStats[cat].count++;
+    catStats[cat].amount += (b.discount_price || b.price || 0) * (b.quantity || 1);
+  });
+  const total = Object.values(catStats).reduce((s, v) => s + v.amount, 0);
+  const catHeaders = ['분류','권수','합계 금액','비율(%)'];
+  const catRows = Object.entries(catStats)
+    .sort((a, b) => b[1].amount - a[1].amount)
+    .map(([cat, stat]) => [cat, stat.count, stat.amount, total ? Math.round(stat.amount/total*100) : 0]);
+  const ws2 = XLSX.utils.aoa_to_sheet([catHeaders, ...catRows]);
+  ws2['!cols'] = [16, 8, 14, 10].map(w => ({ wch: w }));
+  XLSX.utils.book_append_sheet(wb, ws2, '분류별 요약');
+
+  const date = new Date().toISOString().slice(0,10).replace(/-/g,'');
+  XLSX.writeFile(wb, `receipt_books_${date}.xlsx`);
+  showToast('엑셀 파일을 다운로드했습니다.', 'success');
+}
+
+// ── Utils ──
+function setProgress(show) {
+  const sec = document.getElementById('progress-section');
+  sec.classList.toggle('hidden', !show);
+  const btn = document.getElementById('analyze-btn');
+  btn.disabled = show;
+  document.getElementById('btn-text').textContent = show ? '분석 중...' : '분석 시작';
+}
+
+function setProgressText(text) {
+  document.getElementById('progress-text').textContent = text;
+}
+
+function setProgressWidth(pct) {
+  document.getElementById('progress-bar').style.width = pct + '%';
+}
+
+let toastTimer;
+function showToast(msg, type = 'info') {
+  const toast = document.getElementById('toast');
+  const icon = document.getElementById('toast-icon');
+  const msgEl = document.getElementById('toast-msg');
+  const icons = { success: 'check_circle', error: 'error', info: 'info' };
+  icon.textContent = icons[type] || 'info';
+  msgEl.textContent = msg;
+  toast.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.add('hidden'), 3500);
+}
+
+// Mobile sidebar toggle
+document.getElementById('sidebar-toggle')?.addEventListener('click', () => {
+  document.getElementById('sidebar').classList.toggle('hidden');
+});
+
+// pdf.js worker
+if (typeof pdfjsLib !== 'undefined') {
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+</script>
+</body>
+</html>
